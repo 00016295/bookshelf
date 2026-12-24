@@ -15,7 +15,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val app = application as BookShelfApp
-        val apiKey = "" // ваш ключ X-API-Key (лучше подставлять из BuildConfig / local.properties)
+        val apiKey = BuildConfig.BOOKS_API_KEY.ifBlank { "" }
 
         setContent {
             BookshelfTheme {

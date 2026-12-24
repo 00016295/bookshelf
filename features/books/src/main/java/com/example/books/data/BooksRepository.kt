@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.map
 class BooksRepository(
     private val dao: BookDao,
     private val api: BooksApiService,
+    private val enableRemoteSync: Boolean = false,
 ) {
     fun observeBooks(): Flow<List<Book>> =
         dao.observeActiveBooks().map { list -> list.map { it.toDomain() } }
@@ -25,6 +26,7 @@ class BooksRepository(
                 isDirty = true,
             )
         )
+        if (!enableRemoteSync) return@runCatching
         val saved = dao.findByLocalId(localId) ?: return@runCatching
         val res = api.createBook(saved.toRequest())
         check(res.isSuccessful) { "Create failed: HTTP ${res.code()}" }
@@ -52,6 +54,7 @@ class BooksRepository(
             isDirty = true,
         )
         dao.upsert(updated)
+        if (!enableRemoteSync) return@runCatching
         val remoteId = book.remoteId ?: return@runCatching
         val res = api.replaceBook(remoteId, updated.toRequest())
         check(res.isSuccessful) { "Update failed: HTTP ${res.code()}" }
@@ -79,6 +82,7 @@ class BooksRepository(
             isDirty = true,
         )
         dao.upsert(updated)
+        if (!enableRemoteSync) return@runCatching
         val remoteId = book.remoteId ?: return@runCatching
         val res = api.patchBook(remoteId, mapOf("isRead" to nextRead))
         check(res.isSuccessful) { "Patch failed: HTTP ${res.code()}" }
@@ -87,7 +91,7 @@ class BooksRepository(
 
     suspend fun deleteBook(book: Book): Result<Unit> = runCatching {
         val remoteId = book.remoteId
-        if (remoteId == null) {
+        if (remoteId == null || !enableRemoteSync) {
             dao.deleteHard(book.localId)
             return@runCatching
         }
@@ -98,6 +102,7 @@ class BooksRepository(
     }
 
     suspend fun sync(): Result<Unit> = runCatching {
+        if (!enableRemoteSync) return@runCatching
         for (pending in dao.getPendingMutations()) {
             when {
                 pending.isDeleted && pending.remoteId != null -> {

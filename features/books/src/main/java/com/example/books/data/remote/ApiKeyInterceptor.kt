@@ -6,9 +6,12 @@ class ApiKeyInterceptor(
     private val apiKey: String,
 ) : Interceptor {
     override fun intercept(chain: Interceptor.Chain) : Response{
-        val request = chain.request().newBuilder()
-            .header("X-API-Key",apiKey)
-            .build()
-        return chain.proceed(request)
+        val cleanKey = apiKey.trim()
+        val original = chain.request()
+        val builder = original.newBuilder()
+        if(cleanKey.isNotEmpty()){
+            builder.header("X-API-Key" , cleanKey)
+        }
+        return chain.proceed(builder.build())
     }
 }

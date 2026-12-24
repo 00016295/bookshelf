@@ -1,8 +1,25 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
 }
+
+val localProps = Properties().apply {
+    val file = rootProject.file("local.properties")
+    if (file.exists()) file.inputStream().use(::load)
+}
+
+val booksApiKey: String = (
+        localProps.getProperty("BOOKS_API_KEY")
+            ?: providers.gradleProperty("BOOKS_API_KEY").orNull
+            ?: ""
+        ).trim()
+
+val escapedBooksApiKey: String = booksApiKey
+    .replace("\\", "\\\\")
+    .replace("\"", "\\\"")
 
 android {
     namespace = "com.example.bookshelf"
@@ -15,6 +32,7 @@ android {
         versionCode = 1
         versionName = "1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        buildConfigField("String", "BOOKS_API_KEY", "\"$escapedBooksApiKey\"")
     }
 
     buildTypes {
@@ -30,6 +48,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 
