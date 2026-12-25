@@ -56,7 +56,7 @@ object BooksModule {
                         ContentValues().apply {
                             putNull("remoteId")
                             put("title", "D.R.S.")
-                            put("author", "Daniel Ricciardo Supermacy")
+                            put("author", "Daniel Ricciardo Supremacy")
                             put("isRead", 0)
                             put("createdAt", now - 1_000L)
                             put("isDirty", 1)
