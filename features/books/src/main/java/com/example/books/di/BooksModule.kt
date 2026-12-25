@@ -24,7 +24,7 @@ import retrofit2.converter.kotlinx.serialization.asConverterFactory
 @Module
 object BooksModule {
     private const val BASE_URL = "https://bookshelf-api-k7m4.fernycarrot17.chatgpt.site/api/"
-    private const val ENABLE_REMOTE_SYNC = false
+    private const val ENABLE_REMOTE_SYNC = true
 
     @Provides
     fun providesDatabase(context: Context): BooksDatabase =
@@ -53,6 +53,15 @@ object BooksModule {
                             put("isDirty", 1)
                             put("isDeleted", 0)
                         },
+                        ContentValues().apply {
+                            putNull("remoteId")
+                            put("title", "D.R.S.")
+                            put("author", "Daniel Ricciardo Supermacy")
+                            put("isRead", 0)
+                            put("createdAt", now - 1_000L)
+                            put("isDirty", 1)
+                            put("isDeleted", 0)
+                        },
                     )
                     seedBooks.forEach { values ->
                         db.insert("books", SQLiteDatabase.CONFLICT_IGNORE, values)
@@ -70,9 +79,12 @@ object BooksModule {
 
     @Provides
     fun providesApiService(apiKey: String): BooksApiService {
-        val json = Json { ignoreUnknownKeys = true }
+        val json = Json {
+            ignoreUnknownKeys = true
+            coerceInputValues = true
+        }
         val logging = HttpLoggingInterceptor().apply {
-            level = HttpLoggingInterceptor.Level.HEADERS
+            level = HttpLoggingInterceptor.Level.BODY
         }
         val client = OkHttpClient.Builder()
             .addInterceptor(ApiKeyInterceptor(apiKey))
@@ -91,3 +103,4 @@ object BooksModule {
     fun providesRepository(dao: BookDao, api: BooksApiService): BooksRepository =
         BooksRepository(dao, api, enableRemoteSync = ENABLE_REMOTE_SYNC)
 }
+

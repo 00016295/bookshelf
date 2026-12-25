@@ -107,18 +107,28 @@ class BooksRepository(
             when {
                 pending.isDeleted && pending.remoteId != null -> {
                     val res = api.deleteBook(pending.remoteId)
-                    if (res.isSuccessful || res.code() == 404) dao.deleteHard(pending.localId)
+                    if (res.isSuccessful || res.code() == 404) {
+                        dao.deleteHard(pending.localId)
+                    } else if (res.code() !in setOf(401, 403)) {
+                        check(false) { "Delete sync failed: HTTP ${res.code()}" }
+                    }
                 }
                 pending.remoteId == null -> {
                     val res = api.createBook(pending.toRequest())
                     if (res.isSuccessful) {
                         val dto = res.body()
                         dao.upsert(pending.copy(remoteId = dto?.id, isDirty = false))
+                    } else if (res.code() !in setOf(401, 403)) {
+                        check(false) { "Create sync failed: HTTP ${res.code()}" }
                     }
                 }
                 else -> {
                     val res = api.replaceBook(pending.remoteId, pending.toRequest())
-                    if (res.isSuccessful) dao.upsert(pending.copy(isDirty = false))
+                    if (res.isSuccessful) {
+                        dao.upsert(pending.copy(isDirty = false))
+                    } else if (res.code() !in setOf(401, 403)) {
+                        check(false) { "Update sync failed: HTTP ${res.code()}" }
+                    }
                 }
             }
         }
@@ -142,6 +152,7 @@ class BooksRepository(
         }
         dao.replaceServerSnapshot(snapshot)
     }
+
 
     private fun BookEntity.toRequest() = BookUpsertRequest(title, author, isRead, createdAt)
     private fun BookEntity.toDomain() = Book(localId, remoteId, title, author, isRead, createdAt, isDirty || isDeleted)
