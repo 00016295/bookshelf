@@ -24,3 +24,5 @@ dependencyResolutionManagement {
 
 rootProject.name = "Bookshelf"
 include(":app")
+include(":features")
+include(":features:books")
