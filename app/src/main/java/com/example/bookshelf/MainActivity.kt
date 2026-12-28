@@ -19,17 +19,11 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             BookshelfTheme {
-                val booksComponent = remember {
-                    app.appComponent.booksComponentFactory().create(applicationContext, apiKey)
-                }
-                val viewModel: BooksViewModel = viewModel(
-                    factory = remember(booksComponent) {
-                        BooksViewModel.Factory(
-                            repository = booksComponent.repository(),
-                            prefs = booksComponent.preferences(),
-                        )
-                    }
-                )
+                val appComponent =
+                    app.appComponent
+                val booksDependencies = appComponent.booksDependencies
+                val booksComponent = DaggerBookssComponent.factory.create(booksDependencies)
+                val viewModel: BooksViewModel = daggerViewModel { booksComponent.viewModel }
                 val uiState by viewModel.uiState.collectAsStateWithLifecycle()
                 BooksScreen(state = uiState, onEvent = viewModel::onEvent)
             }

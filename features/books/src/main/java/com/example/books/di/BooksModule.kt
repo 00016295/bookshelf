@@ -21,10 +21,12 @@ import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
 import retrofit2.converter.kotlinx.serialization.asConverterFactory
 
+private const val ENABLE_REMOTE_SYNC = true
+
+@BookScope
 @Module
-object BooksModule {
-    private const val BASE_URL = "https://bookshelf-api-k7m4.fernycarrot17.chatgpt.site/api/"
-    private const val ENABLE_REMOTE_SYNC = true
+class BooksModule {
+
 
     @Provides
     fun providesDatabase(context: Context): BooksDatabase =
@@ -78,24 +80,8 @@ object BooksModule {
         BooksPreferencesDataStore(context)
 
     @Provides
-    fun providesApiService(apiKey: String): BooksApiService {
-        val json = Json {
-            ignoreUnknownKeys = true
-            coerceInputValues = true
-        }
-        val logging = HttpLoggingInterceptor().apply {
-            level = HttpLoggingInterceptor.Level.BODY
-        }
-        val client = OkHttpClient.Builder()
-            .addInterceptor(ApiKeyInterceptor(apiKey))
-            .addInterceptor(logging)
-            .build()
-
-        return Retrofit.Builder()
-            .baseUrl(BASE_URL)
-            .client(client)
-            .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
-            .build()
+    fun providesApiService(retrofit: Retrofit): BooksApiService {
+        return retrofit
             .create(BooksApiService::class.java)
     }
 

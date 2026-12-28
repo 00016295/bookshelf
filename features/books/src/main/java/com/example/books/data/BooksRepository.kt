@@ -16,34 +16,50 @@ class BooksRepository(
     fun observeBooks(): Flow<List<Book>> =
         dao.observeActiveBooks().map { list -> list.map { it.toDomain() } }
 
-    suspend fun addBook(title: String, author: String, isRead: Boolean): Result<Unit> = runCatching {
-        val localId = dao.upsert(
-            BookEntity(
-                title = title.trim(),
-                author = author.trim(),
-                isRead = isRead,
-                createdAt = System.currentTimeMillis(),
-                isDirty = true,
-            )
-        )
-        if (!enableRemoteSync) return@runCatching
-        val saved = dao.findByLocalId(localId) ?: return@runCatching
-        val res = api.createBook(saved.toRequest())
-        check(res.isSuccessful) { "Create failed: HTTP ${res.code()}" }
-        val dto = res.body()
-        dao.upsert(
-            saved.copy(
-                remoteId = dto?.id ?: saved.remoteId,
-                title = dto?.title ?: saved.title,
-                author = dto?.author ?: saved.author,
-                isRead = dto?.isRead ?: saved.isRead,
-                createdAt = dto?.createdAt?.takeIf { it != 0L } ?: saved.createdAt,
-                isDirty = false,
-            )
-        )
+    suspend fun addBook(title: String, author: String, isRead: Boolean): Result<String> {
+       return try {
+            val result = api.createBook(BookUpsertRequest(title, author, isRead = isRead))
+            if(result.isSuccessful) Result.success(result.body()?.id)
+        }
+        catch (e: Exception) {
+            Result.failure(e)
+        }
     }
 
-    suspend fun updateBook(book: Book, title: String, author: String, isRead: Boolean): Result<Unit> = runCatching {
+    suspend fun addBook(title: String, author: String, isRead: Boolean): Result<Unit> =
+        runCatching {
+            val localId = dao.upsert(
+                BookEntity(
+                    title = title.trim(),
+                    author = author.trim(),
+                    isRead = isRead,
+                    createdAt = System.currentTimeMillis(),
+                    isDirty = true,
+                )
+            )
+            if (!enableRemoteSync) return@runCatching
+            val saved = dao.findByLocalId(localId) ?: return@runCatching
+            val res = api.createBook(saved.toRequest())
+            check(res.isSuccessful) { "Create failed: HTTP ${res.code()}" }
+            val dto = res.body()
+            dao.upsert(
+                saved.copy(
+                    remoteId = dto?.id ?: saved.remoteId,
+                    title = dto?.title ?: saved.title,
+                    author = dto?.author ?: saved.author,
+                    isRead = dto?.isRead ?: saved.isRead,
+                    createdAt = dto?.createdAt?.takeIf { it != 0L } ?: saved.createdAt,
+                    isDirty = false,
+                )
+            )
+        }
+
+    suspend fun updateBook(
+        book: Book,
+        title: String,
+        author: String,
+        isRead: Boolean
+    ): Result<Unit> = runCatching {
         val updated = BookEntity(
             localId = book.localId,
             remoteId = book.remoteId,
@@ -113,6 +129,7 @@ class BooksRepository(
                         check(false) { "Delete sync failed: HTTP ${res.code()}" }
                     }
                 }
+
                 pending.remoteId == null -> {
                     val res = api.createBook(pending.toRequest())
                     if (res.isSuccessful) {
@@ -122,6 +139,7 @@ class BooksRepository(
                         check(false) { "Create sync failed: HTTP ${res.code()}" }
                     }
                 }
+
                 else -> {
                     val res = api.replaceBook(pending.remoteId, pending.toRequest())
                     if (res.isSuccessful) {
@@ -155,5 +173,6 @@ class BooksRepository(
 
 
     private fun BookEntity.toRequest() = BookUpsertRequest(title, author, isRead, createdAt)
-    private fun BookEntity.toDomain() = Book(localId, remoteId, title, author, isRead, createdAt, isDirty || isDeleted)
+    private fun BookEntity.toDomain() =
+        Book(localId, remoteId, title, author, isRead, createdAt, isDirty || isDeleted)
 }

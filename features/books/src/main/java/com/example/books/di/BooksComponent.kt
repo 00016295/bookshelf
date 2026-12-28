@@ -3,15 +3,16 @@ package com.example.books.di
 import android.content.Context
 import com.example.books.data.BooksRepository
 import com.example.books.data.local.BooksPreferencesDataStore
+import com.example.books.presentation.BooksViewModel
 import dagger.BindsInstance
+import dagger.Component
 import dagger.Subcomponent
 
-@Subcomponent(modules = [BooksModule::class])
+@Component(modules = [BooksModule::class], dependencies = [BookDependencies::class])
 interface BooksComponent {
-    fun repository(): BooksRepository
-    fun preferences(): BooksPreferencesDataStore
+    val viewModel: BooksViewModel
 
-    @Subcomponent.Factory
+    @Component.Factory
     interface Factory {
         fun create(
             @BindsInstance context: Context,
